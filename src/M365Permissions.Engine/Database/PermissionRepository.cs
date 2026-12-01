@@ -257,6 +257,36 @@ public sealed class PermissionRepository
         return (long)cmd.ExecuteScalar()!;
     }
 
+    // Counts behind "what this scan leaves open": what a scan lists but cannot judge further.
+    // Keys are read by the GUI (cloud.js); values match the scanners' vocabulary.
+    private static readonly (string Key, string Sql)[] OpenQuestionQueries =
+    {
+        ("appOwners", "SELECT COUNT(DISTINCT principal_entra_id || '|' || target_id) FROM permissions WHERE scan_id = @scan_id AND category = 'Entra' AND through IN ('ApplicationOwner', 'ServicePrincipalOwner')"),
+        ("groupOwners", "SELECT COUNT(DISTINCT principal_entra_id || '|' || target_id) FROM permissions WHERE scan_id = @scan_id AND category = 'Entra' AND principal_role = 'Owner' AND target_type IN ('SecurityGroup', 'M365Group', 'DistributionList')"),
+        ("azurePrivileged", "SELECT COUNT(*) FROM permissions WHERE scan_id = @scan_id AND category = 'Azure' AND principal_role IN ('Owner', 'Contributor', 'User Access Administrator', 'Role Based Access Control Administrator')"),
+        ("permanentAdmins", "SELECT COUNT(DISTINCT principal_entra_id) FROM permissions WHERE scan_id = @scan_id AND category = 'Entra' AND target_type = 'DirectoryRole' AND tenure = 'Permanent' AND principal_type IN ('User', 'Guest')"),
+        ("guests", "SELECT COUNT(DISTINCT CASE WHEN principal_entra_id <> '' THEN principal_entra_id WHEN principal_entra_upn <> '' THEN lower(principal_entra_upn) ELSE lower(principal_sys_name) END) FROM permissions WHERE scan_id = @scan_id AND principal_type IN ('Guest', 'External User', 'ExternalUser')"),
+        ("everyoneLocations", "SELECT COUNT(DISTINCT target_path) FROM permissions WHERE scan_id = @scan_id AND category IN ('SharePoint', 'OneDrive') AND principal_type = 'Everyone' AND through <> 'SharingLink'"),
+        ("mailboxes", "SELECT COUNT(DISTINCT target_path) FROM permissions WHERE scan_id = @scan_id AND category = 'Exchange'"),
+        ("appsWithPermissions", "SELECT COUNT(DISTINCT target_id) FROM permissions WHERE scan_id = @scan_id AND category = 'Entra' AND through = 'ApplicationPermission'")
+    };
+
+    /// <summary>Counts of rows a scan lists but cannot analyse further (owners, standing admins, guests and so on); zero counts are left out.</summary>
+    public Dictionary<string, long> GetOpenQuestionCounts(long scanId)
+    {
+        var result = new Dictionary<string, long>();
+        using var conn = _db.CreateConnection();
+        foreach (var (key, sql) in OpenQuestionQueries)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("@scan_id", scanId);
+            var count = Convert.ToInt64(cmd.ExecuteScalar() ?? 0L);
+            if (count > 0) result[key] = count;
+        }
+        return result;
+    }
+
     private static readonly HashSet<string> AllowedSortColumns = new(StringComparer.OrdinalIgnoreCase)
     {
         "category", "target_path", "target_type", "principal_entra_upn", "principal_sys_name",

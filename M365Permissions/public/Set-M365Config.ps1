@@ -12,6 +12,8 @@ function Set-M365Config {
         Which scan log lines are saved to the database: None, Minimal (warnings and errors), Normal (+ info) or Verbose (everything).
     .PARAMETER DefaultTimeoutMinutes
         Default scan timeout in minutes (default 120).
+    .PARAMETER CloudTips
+        Show ($true, default) or hide ($false) the notes about the M365Permissions Cloud Edition in the GUI and the console.
     .EXAMPLE
         Set-M365Config -GuiPort 9090 -MaxThreads 10
     .EXAMPLE
@@ -28,7 +30,8 @@ function Set-M365Config {
         [ValidateSet('None', 'Minimal', 'Normal', 'Verbose')]
         [string]$LogLevel,
         [ValidateRange(1, 1440)]
-        [int]$DefaultTimeoutMinutes
+        [int]$DefaultTimeoutMinutes,
+        [bool]$CloudTips
     )
 
     $engine = Get-M365Engine
@@ -39,6 +42,7 @@ function Set-M365Config {
     if ($PSBoundParameters.ContainsKey('OutputFormat')) { $config.OutputFormat = $OutputFormat }
     if ($PSBoundParameters.ContainsKey('LogLevel'))    { $config.LogLevel = $LogLevel }
     if ($PSBoundParameters.ContainsKey('DefaultTimeoutMinutes')) { $config.DefaultTimeoutMinutes = $DefaultTimeoutMinutes }
+    if ($PSBoundParameters.ContainsKey('CloudTips')) { $config.CloudTips = $CloudTips }
 
     $engine.UpdateConfig($config)
     Write-Host "Configuration updated." -ForegroundColor Green

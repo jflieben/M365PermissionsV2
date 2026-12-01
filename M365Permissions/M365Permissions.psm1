@@ -15,6 +15,13 @@ function Get-M365Engine {
     return $script:Engine
 }
 
+# One-line Cloud Edition note on the host, never on the output stream. Off with Set-M365Config -CloudTips $false.
+function Write-M365CloudTip {
+    param([string]$Text)
+    try { if (-not (Get-M365Engine).GetConfig().CloudTips) { return } } catch { return }
+    Write-Host $Text -ForegroundColor DarkGray
+}
+
 # Dot-source all public functions
 $publicPath = Join-Path $PSScriptRoot 'public'
 if (Test-Path $publicPath) {
@@ -30,6 +37,7 @@ if ([Environment]::UserInteractive -and -not [Environment]::GetCommandLineArgs()
         $port = ($engine.GetConfig()).GuiPort
         $engine.StartServer($port, $script:GuiRoot, $true)
         Write-Host "M365Permissions GUI started at http://localhost:$port" -ForegroundColor Cyan
+        Write-M365CloudTip "Scheduled scans, files and folders, escalation paths and a risk queue are in the Cloud Edition. Demo on a fictional company: https://demo.m365permissions.com/demo"
     }
     catch {
         Write-Warning "Failed to auto-start GUI: $_"

@@ -114,6 +114,11 @@
                 state.currentScanId = res.data.activeScanId;
                 state.refreshTokenExpiry = res.data.refreshTokenExpiry || null;
                 state.sharePointAdminUrl = res.data.sharePointAdminUrl || null;
+                // Older engines don't report the setting; tips then stay on.
+                if (typeof res.data.cloudTips === 'boolean') {
+                    state.cloudTipsSetting = true;
+                    window.M365Cloud.setEnabled(res.data.cloudTips);
+                }
                 updateNavStatus();
             }
         } catch { /* ignore polling errors */ }
@@ -124,7 +129,19 @@
         const version = document.getElementById('navVersion');
         const disconnectBtn = document.getElementById('disconnectBtn');
 
-        if (state.moduleVersion) version.textContent = `v${state.moduleVersion}`;
+        if (state.moduleVersion) {
+            version.textContent = `v${state.moduleVersion}`;
+            if (state.latestVersion) {
+                const pill = document.createElement('span');
+                pill.className = 'nav-update';
+                pill.textContent = 'update';
+                pill.title = `Version ${state.latestVersion} is available`;
+                pill.onclick = showUpdateInfo;
+                version.appendChild(pill);
+            }
+        }
+        const cloudNav = document.querySelector('.nav-cloud');
+        if (cloudNav) cloudNav.style.display = window.M365Cloud.tipsEnabled() ? '' : 'none';
 
         if (state.scanRunning) {
             badge.textContent = 'Scanning...';
@@ -152,7 +169,8 @@
         '/user-lookup': renderUserLookup,
         '/trends': renderTrends,
         '/audit': renderAudit,
-        '/policies': renderPolicies
+        '/policies': renderPolicies,
+        '/cloud': renderCloud
     };
 
     function navigate() {
@@ -202,6 +220,46 @@
     function closeModal() {
         const overlay = document.getElementById('modalOverlay');
         if (overlay) overlay.style.display = 'none';
+    }
+
+    // ── Update check ────────────────────────────────────────────
+    // The engine asks the PowerShell Gallery for the newest version (at most once a day).
+    async function checkForUpdate() {
+        try {
+            const res = await api.get('/version');
+            if (res.success && res.data && res.data.updateAvailable && res.data.latest) {
+                state.latestVersion = res.data.latest;
+                updateNavStatus();
+            }
+        } catch { /* offline or blocked: no notice */ }
+    }
+
+    function showUpdateInfo() {
+        showModal('Update available', `
+            <p style="margin-bottom:12px">Version <strong>${escapeHtml(state.latestVersion)}</strong> of M365Permissions is available; this is ${escapeHtml(state.moduleVersion)}.</p>
+            <p style="margin-bottom:8px;color:var(--text-muted)">Close this PowerShell session, then in a new one:</p>
+            <pre style="background:var(--bg-input);padding:10px;border-radius:6px;overflow:auto">Update-PSResource -Name M365Permissions
+Import-Module M365Permissions</pre>
+            <p style="margin-top:12px"><a href="https://github.com/jflieben/M365PermissionsV2/blob/main/CHANGELOG.md" target="_blank" rel="noopener" style="color:var(--accent)">What changed</a>. Scans and settings are kept.</p>
+        `);
+    }
+
+    // Days since a timestamp, or null.
+    function daysSince(value) {
+        const d = parseDate(value);
+        return d ? Math.floor((Date.now() - d.getTime()) / 86400000) : null;
+    }
+
+    const RISK_LEVELS = ['Critical', 'High', 'Medium', 'Low', 'Info'];
+    const RISK_COLORS = { Critical: '#b71c1c', High: '#f44336', Medium: '#ff9800', Low: '#4caf50', Info: '#2196f3' };
+
+    /** "What this scan leaves open" card for a scan, or '' (tips off, nothing found, older engine). */
+    async function openQuestionsHtml(scanId, options) {
+        if (!window.M365Cloud.tipsEnabled()) return '';
+        try {
+            const res = await api.get(`/scans/${scanId}/open-questions`);
+            return res.success ? window.M365Cloud.openQuestionsCard(res.data, scanId, options) : '';
+        } catch { return ''; }
     }
 
     // ── Sign-in popup ───────────────────────────────────────────
@@ -414,9 +472,13 @@
         loadMatchedPolicies(entry);
     }
 
-    /** One Cloud Edition tip that fits the row: link details, item-level depth, mailbox folders. */
+    /** One Cloud Edition tip that fits the row: escalation paths, link details, item-level depth, mailbox folders. */
     function detailCloudTip(entry) {
         const C = window.M365Cloud;
+        const owns = ['ApplicationOwner', 'ServicePrincipalOwner'].includes(entry.through) ||
+            (entry.category === 'Entra' && entry.principalRole === 'Owner') ||
+            (entry.category === 'Azure' && ['Owner', 'Contributor', 'User Access Administrator'].includes(entry.principalRole));
+        if (owns) return C.tip('escalation', { compact: true });
         if (entry.through === 'SharingLink') return C.tip('sharingLink', { compact: true });
         if (['File', 'Folder', 'Item', 'Library', 'List'].includes(entry.targetType)) return C.tip('itemLevel', { compact: true });
         if (entry.category === 'Exchange') return C.tip('exchangeFolders', { compact: true });
@@ -644,6 +706,7 @@
                         : '<button class="btn btn-primary" onclick="window.m365.connect()">🔗 Connect</button>'
                     }
                 </div>
+                <div id="scanAge"></div>
             </div>
             <div class="card" id="painCard" style="display:none;border-left:3px solid var(--accent)">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
@@ -658,8 +721,8 @@
             <div class="card" id="riskSummaryCard" style="display:none">
                 <h2>Risk Overview (Latest Scan)</h2>
                 <div class="stats-grid" id="riskStats"></div>
-                <div id="riskTip"></div>
             </div>
+            <div id="openQuestionsSlot"></div>
             <div id="coverageSlot"></div>
             <div class="card" id="deltaCard" style="display:none">
                 <h2 id="deltaTitle">Changes Since Previous Scan</h2>
@@ -669,7 +732,6 @@
                 <div style="margin-top:8px">
                     <a id="deltaCompareLink" href="#/compare" class="btn btn-secondary" style="padding:6px 14px;font-size:0.85em;text-decoration:none">View Full Comparison</a>
                 </div>
-                <div id="deltaTip"></div>
             </div>
             <div class="card" id="recentScansCard" style="display:none">
                 <h2>Recent Scans</h2>
@@ -732,12 +794,21 @@
                                 ? `Scan #${latest.id} took ${hours.toFixed(1)} hours`
                                 : `Scan #${latest.id} found ${perms.toLocaleString()} permissions`;
                             painText.textContent = `${reason} and needed this workstation and your sign-in throughout. ` +
-                                `The ${window.M365Cloud.NAME} runs scans like this unattended on a schedule from your own Azure subscription, ` +
-                                'with managed identity and delta scans that only re-read what changed.';
+                                `The ${window.M365Cloud.NAME} runs scans like this unattended on a schedule, with a managed identity, ` +
+                                'and after the first scan reads only what changed.';
                             painCard.dataset.scanId = latest.id;
                             painCard.style.display = '';
                         }
                     }
+                }
+
+                // Returning after a while: say how old the picture is.
+                const age = latest ? daysSince(latest.completedAt || latest.startedAt) : null;
+                if (age !== null && age >= 14) {
+                    document.getElementById('scanAge').innerHTML = `<div class="notice notice-warning scan-age">
+                        The latest scan of this tenant is ${age} days old. Permissions change every day:
+                        <a href="#/scan" style="color:inherit;font-weight:600">run a new scan</a> and the dashboard shows what changed since scan #${latest.id}.
+                    </div>${window.M365Cloud.tip('schedule', { compact: true, text: `The ${window.M365Cloud.NAME} scans on a schedule and records every added and removed permission, so this picture is never ${age} days old.` })}`;
                 }
 
                 const tbody = document.getElementById('recentScansBody');
@@ -773,24 +844,26 @@
                             const riskCard = document.getElementById('riskSummaryCard');
                             riskCard.style.display = '';
                             const riskData = riskRes.data;
-                            const levels = ['Critical', 'High', 'Medium', 'Low', 'Info'];
-                            const colors = { Critical: '#b71c1c', High: '#f44336', Medium: '#ff9800', Low: '#4caf50', Info: '#2196f3' };
-                            if ((riskData.Critical || 0) + (riskData.High || 0) > 0)
-                                document.getElementById('riskTip').innerHTML = window.M365Cloud.tip('riskQueue');
-                            document.getElementById('riskStats').innerHTML = levels.map(l => {
+                            document.getElementById('riskStats').innerHTML = RISK_LEVELS.map(l => {
                                 const count = riskData[l] || 0;
                                 return `<div class="stat-card" style="cursor:pointer" title="Show ${l} findings" onclick="location.hash='#/results?id=${latestId}&risk=${l}'">
-                                    <div class="stat-value" style="color:${colors[l]}">${count.toLocaleString()}</div>
+                                    <div class="stat-value" style="color:${RISK_COLORS[l]}">${count.toLocaleString()}</div>
                                     <div class="stat-label">${l}</div>
                                 </div>`;
                             }).join('');
                         }
                     } catch { }
 
+                    // One Cloud Edition block on the dashboard: what this tenant's scan leaves open.
+                    const openHtml = await openQuestionsHtml(latestId, { limit: 3, context: 'dashboard' });
+                    const openSlot = document.getElementById('openQuestionsSlot');
+                    if (openSlot) openSlot.innerHTML = openHtml;
+
                     try {
                         const insRes = await api.get(`/scans/${latestId}/insights`);
-                        if (insRes.success)
-                            document.getElementById('coverageSlot').innerHTML = window.M365Cloud.coverageCard(insRes.data, latestId);
+                        const slot = document.getElementById('coverageSlot');
+                        if (insRes.success && slot)
+                            slot.innerHTML = window.M365Cloud.coverageCard(insRes.data, latestId, { brief: !!openHtml });
                     } catch { /* best effort */ }
 
                     // Counts-only delta vs the previous completed scan of this tenant (server picks it).
@@ -812,8 +885,6 @@
                                 `;
                                 document.getElementById('deltaCoverage').innerHTML = coverageNotice(d.excludedCategories, d.flaggedCategories);
                                 document.getElementById('deltaCompareLink').href = `#/compare?old=${d.previousScanId}&new=${newId}`;
-                                if (d.totalAdded + d.totalRemoved + d.totalChanged > 0)
-                                    document.getElementById('deltaTip').innerHTML = window.M365Cloud.tip('changes');
                             }
                         } catch { }
                     }
@@ -832,30 +903,73 @@
     function editionComparison(context) {
         const C = window.M365Cloud;
         if (!C.tipsEnabled()) return '';
-        const rows = [
-            ['Scanning', 'On demand, from this workstation while you are signed in', 'Scheduled (continuous, daily, weekly, monthly) and unattended with managed identity, in your own Azure subscription'],
-            ['Depth', 'Sites, subsites, lists and libraries, groups expanded, sharing links', 'Also every file and folder with unique permissions, mailbox folders, delta scans for large tenants'],
-            ['Changes', 'Compare two scans yourself', 'Every run compared automatically, first-seen and removed dates, change timeline, email and Microsoft Sentinel alerts'],
-            ['Risk', 'Policies with severity and remediation advice', 'Risk queue that tracks each finding to closure and re-checks fixes on the next scan'],
-            ['Sharing results', 'Local database and exports', 'Multi-user portal with Entra ID single sign-on, audit trail, scheduled email reports, SQL access for Power BI']
-        ];
         return `<details class="edition-details" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-size:0.9em">
             <summary style="cursor:pointer;color:var(--text-muted)">This module or the ${C.NAME}?</summary>
-            <table class="edition-compare">
-                <thead><tr><th></th><th>This module</th><th>${C.NAME}</th></tr></thead>
-                <tbody>${rows.map(r => `<tr><td><strong>${escapeHtml(r[0])}</strong></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td></tr>`).join('')}</tbody>
-            </table>
+            ${C.comparisonTable()}
             <div style="margin-top:8px;color:var(--text-muted);font-size:0.9em">
-                No per-user licensing: billed through your Azure invoice.
-                <a href="${C.link('/evaluate', context)}" target="_blank" rel="noopener" style="color:var(--accent)">Evaluate the ${C.NAME}</a> ·
+                <a href="${C.demoLink(context)}" target="_blank" rel="noopener" style="color:var(--accent)">Try the demo</a> ·
+                <a href="${C.link('/evaluate', context)}" target="_blank" rel="noopener" style="color:var(--accent)">How the ${C.NAME} runs</a> ·
                 <a href="${C.link('/pricing', context)}" target="_blank" rel="noopener" style="color:var(--accent)">Pricing</a>
             </div>
         </details>`;
     }
 
+    // Cloud Edition: what the latest scan leaves open, the demo, and both editions side by side.
+    async function renderCloud() {
+        const C = window.M365Cloud;
+        const app = document.getElementById('app');
+        const demoItems = [
+            'The risk queue: findings ranked by severity, with remediation scripts',
+            'Escalation paths to Global Administrator, step by step with the evidence',
+            'Copilot readiness: what everyone in the organization can open',
+            'Permission changes over time, on 60 days of history',
+            'The tenant score and what moved it'
+        ];
+        app.innerHTML = `
+            <div class="card">
+                <h2>M365Permissions ${C.NAME}</h2>
+                <p style="line-height:1.6;margin-bottom:8px">This module answers "who has which permission" at one moment, from your workstation.
+                    The ${C.NAME} is a separate product that scans unattended on a schedule, reads deeper (files and folders, mailbox folders, sign-in and MFA data)
+                    and works out what the permissions add up to: escalation paths, a ranked risk queue and a tenant score.
+                    It runs in your own Azure subscription from the Azure Marketplace, or hosted by JSolve.</p>
+                <p style="color:var(--text-muted);font-size:0.9em;line-height:1.6;margin-bottom:14px">The demo is the real product on a fictional company with 1,500 users.
+                    It asks for a name, company and work email address and needs no Azure subscription.</p>
+                <div class="btn-group">
+                    <a class="btn btn-primary" style="text-decoration:none" href="${C.demoLink('cloud-page')}" target="_blank" rel="noopener">Open the demo</a>
+                    <a class="btn btn-secondary" style="text-decoration:none" href="${C.link('/evaluate', 'cloud-page')}" target="_blank" rel="noopener">How it runs</a>
+                    <a class="btn btn-secondary" style="text-decoration:none" href="${C.link('/pricing', 'cloud-page')}" target="_blank" rel="noopener">Pricing</a>
+                </div>
+            </div>
+            <div id="cloudOpenQuestions"></div>
+            <div class="card">
+                <h2>Side by side</h2>
+                ${C.comparisonTable()}
+            </div>
+            <div class="card">
+                <h2>What to look at in the demo</h2>
+                <ul class="cloud-demo-list">${demoItems.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>
+                <p style="color:var(--text-muted);font-size:0.85em;margin-top:12px">These notes can be switched off under Settings, or with Set-M365Config -CloudTips $false.</p>
+            </div>
+        `;
+
+        try {
+            const scans = await api.get('/scans' + tenantQuery());
+            const latest = scans.success ? scans.data.find(isDoneScan) : null;
+            const slot = document.getElementById('cloudOpenQuestions');
+            if (latest && slot) slot.innerHTML = await openQuestionsHtml(latest.id, { context: 'cloud-page' });
+        } catch { /* the page works without a scan */ }
+    }
+
     async function renderScan() {
         const app = document.getElementById('app');
         const isScanning = state.scanRunning;
+
+        // Categories of the last scan started from this browser replace the defaults below.
+        let remembered = null;
+        try {
+            const saved = JSON.parse(localStorage.getItem('m365pv2-scanTypes') || 'null');
+            if (Array.isArray(saved) && saved.length) remembered = new Set(saved);
+        } catch { /* use the defaults */ }
 
         const scanCategories = [
             {
@@ -919,6 +1033,7 @@
                 checked: false,
             },
         ];
+        if (remembered) scanCategories.forEach(t => { t.checked = remembered.has(t.val); });
 
         app.innerHTML = `
             <div class="card" ${isScanning ? 'style="display:none"' : ''}>
@@ -994,6 +1109,29 @@
         if (state.scanRunning) {
             startProgressPolling();
         }
+    }
+
+    /** After a scan finishes: risk counts in the progress card, and below it what the scan leaves open. */
+    async function showScanSummary(scanId, progressCard) {
+        try {
+            const res = await api.get(`/scans/${scanId}/risk-summary`);
+            if (res.success && res.data) {
+                const total = RISK_LEVELS.reduce((sum, l) => sum + (res.data[l] || 0), 0);
+                progressCard.insertAdjacentHTML('beforeend', `
+                    <p style="margin-top:16px;color:var(--text-muted);font-size:0.9em">Scan #${scanId} found ${total.toLocaleString()} permissions.</p>
+                    <div class="scan-summary">${RISK_LEVELS.map(l => `
+                        <div class="stat-card" title="Show ${l} findings" onclick="location.hash='#/results?id=${scanId}&risk=${l}'">
+                            <div class="stat-value" style="color:${RISK_COLORS[l]}">${(res.data[l] || 0).toLocaleString()}</div>
+                            <div class="stat-label">${l}</div>
+                        </div>`).join('')}
+                    </div>`);
+            }
+        } catch { /* the buttons above still lead to the results */ }
+
+        const openHtml = await openQuestionsHtml(scanId, { limit: 3, context: 'scan-complete' });
+        // Still on the progress view of this scan?
+        if (progressCard.isConnected)
+            progressCard.insertAdjacentHTML('afterend', openHtml || window.M365Cloud.tip('schedule'));
     }
 
     function startProgressPolling() {
@@ -1097,18 +1235,12 @@
                         const actionsDiv = document.createElement('div');
                         actionsDiv.className = 'btn-group';
                         actionsDiv.style.marginTop = '16px';
-                        if (finished && p.scanId) {
-                            actionsDiv.innerHTML = `
-                                <a class="btn btn-primary" href="#/results?id=${p.scanId}">📋 View Results</a>
-                                <button class="btn btn-secondary" onclick="location.hash='#/scan';window.m365.route()">🔄 New Scan</button>
-                            `;
-                            actionsDiv.insertAdjacentHTML('afterend', window.M365Cloud.tip('schedule'));
-                        } else {
-                            actionsDiv.innerHTML = `
-                                <button class="btn btn-secondary" onclick="location.hash='#/scan';window.m365.route()">🔄 New Scan</button>
-                            `;
-                        }
+                        const newScan = '<button class="btn btn-secondary" onclick="window.m365.newScan()">🔄 New Scan</button>';
+                        actionsDiv.innerHTML = finished && p.scanId
+                            ? `<a class="btn btn-primary" style="text-decoration:none" href="#/results?id=${p.scanId}">📋 View Results</a>${newScan}`
+                            : newScan;
                         progressCard.appendChild(actionsDiv);
+                        if (finished && p.scanId) showScanSummary(p.scanId, progressCard);
                     }
 
                     const toast = {
@@ -1957,8 +2089,8 @@
                 <div class="form-group">
                     <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
                         <input id="cfgCloudTips" type="checkbox" ${window.M365Cloud.tipsEnabled() ? 'checked' : ''} style="width:auto"
-                            onchange="window.M365Cloud.setTipsEnabled(this.checked)">
-                        Show ${window.M365Cloud.NAME} tips (stored in this browser; re-enabling also shows tips you hid)
+                            onchange="window.m365.setCloudTips(this.checked)">
+                        Show ${window.M365Cloud.NAME} notes in this GUI and in the console (re-enabling also shows notes you hid)
                     </label>
                 </div>
                 <div class="btn-group">
@@ -2159,6 +2291,7 @@
                 showToast('Starting scan. If a category needs new permissions you will be asked to sign in.', 'info');
                 const res = await withSignIn(h => api.post('/scan/start', { scanTypes: types }, h));
                 if (res.success) {
+                    try { localStorage.setItem('m365pv2-scanTypes', JSON.stringify(types)); } catch { /* storage blocked */ }
                     state.scanRunning = true;
                     state.currentScanId = res.data?.scanId;
                     updateNavStatus();
@@ -2182,6 +2315,25 @@
         },
 
         startQuickScan() { window.location.hash = '#/scan'; },
+
+        // Back to the category selection; the hash doesn't change when already on the scan page.
+        newScan() {
+            if (window.location.hash === '#/scan') navigate();
+            else window.location.hash = '#/scan';
+        },
+
+        // The setting lives in the module's configuration, so the console follows it too.
+        async setCloudTips(on) {
+            window.M365Cloud.setEnabled(on);
+            if (on) window.M365Cloud.unhideTips();
+            updateNavStatus();
+            try {
+                const res = await api.put('/config', { cloudTips: on });
+                if (!res.success) showToast(res.error || 'Could not save the setting', 'error');
+            } catch (e) {
+                showToast('Could not save the setting: ' + e.message, 'error');
+            }
+        },
 
         async cancelScan() {
             try {
@@ -2791,15 +2943,21 @@
         if (node) node.textContent = node.textContent.replace(/\d{4}/, String(new Date().getFullYear()));
         const cloudLink = document.getElementById('footerCloudLink');
         if (cloudLink) cloudLink.href = window.M365Cloud.link('/', 'footer');
+        const demoLink = document.getElementById('footerDemoLink');
+        if (demoLink) demoLink.href = window.M365Cloud.demoLink('footer');
     }
 
     async function init() {
         initTheme();
         updateFooterYear();
         await refreshStatus();
+        // Tips switched off in this browser by an earlier version: move that to the module setting.
+        if (state.cloudTipsSetting && window.M365Cloud.legacyOff())
+            await window.m365.setCloudTips(false);
         window.addEventListener('hashchange', navigate);
         navigate();
         setInterval(refreshStatus, 10000);
+        checkForUpdate();
     }
 
     if (document.readyState === 'loading') {

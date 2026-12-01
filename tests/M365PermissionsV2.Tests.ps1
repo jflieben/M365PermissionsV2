@@ -74,7 +74,7 @@ Describe 'M365Permissions Module' {
             @{ Name = 'Get-M365Permissions'; Params = @('ScanId', 'Category', 'SearchText', 'RiskLevel', 'All', 'Page', 'PageSize') }
             @{ Name = 'Export-M365Permissions'; Params = @('ScanId', 'Category', 'Format', 'OutputPath') }
             @{ Name = 'Compare-M365Scans'; Params = @('OldScanId', 'NewScanId', 'Category') }
-            @{ Name = 'Set-M365Config'; Params = @('GuiPort', 'MaxThreads', 'OutputFormat', 'LogLevel', 'DefaultTimeoutMinutes') }
+            @{ Name = 'Set-M365Config'; Params = @('GuiPort', 'MaxThreads', 'OutputFormat', 'LogLevel', 'DefaultTimeoutMinutes', 'CloudTips') }
             @{ Name = 'Get-M365Scan'; Params = @('ScanId', 'TenantId', 'AllTenants', 'Limit') }
             @{ Name = 'Get-M365RiskSummary'; Params = @('ScanId', 'Category') }
             @{ Name = 'Remove-M365Scan'; Params = @('ScanId') }

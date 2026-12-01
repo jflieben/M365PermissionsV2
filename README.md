@@ -44,6 +44,7 @@ The web GUI starts automatically at `http://localhost:8080` when you import the 
 | Policies | Risk policy editor with custom conditions per permission field |
 | Audit | Action log (scans, exports, config changes) |
 | Settings | Port, threads, output format, log level, database management |
+| Cloud Edition | What the latest scan leaves open, and this module next to the Cloud Edition |
 
 ## Multi-Tenant Support
 
@@ -65,6 +66,9 @@ Settings are managed through the GUI's Settings page and stored in `%APPDATA%/JS
 | `OutputFormat` | XLSX | Default export format |
 | `LogLevel` | Minimal | Logging verbosity |
 | `DefaultTimeoutMinutes` | 120 | Scan timeout |
+| `CloudTips` | true | Notes about the Cloud Edition in the GUI and console |
+
+The GUI asks the PowerShell Gallery once a day whether a newer version exists and shows a notice next to the version number.
 
 ## Required Roles
 
@@ -129,13 +133,18 @@ Each scan records per category whether it completed, and what it saw but did not
 
 ## Free module and Cloud Edition
 
-This module is free for non-commercial use and covers on-demand scans and one-off audits from your workstation. The [M365Permissions Cloud Edition](https://m365permissions.com/evaluate) runs in your own Azure subscription and adds:
+This module is free for non-commercial use and answers "who has which permission" at one moment, from your workstation. It lists assigned permissions; it does not list single files and folders, follow escalation paths or track changes by itself.
 
-- Scheduled, unattended scans (continuous, daily, weekly or monthly) with managed identity, delta scans and scale-out scan nodes for large tenants
-- Every file and folder with unique permissions in SharePoint, OneDrive and Teams, sharing link details (expiry, block download, dates) and mailbox folder permissions
-- Automatic comparison of every run with first-seen and removed dates, a permission change timeline, email subscriptions and Microsoft Sentinel events
-- A risk queue that tracks each finding to closure and re-checks fixes on the next scan, plus prebuilt oversharing, guest, admin and PIM reports
-- A multi-user portal with Entra ID single sign-on, an audit trail and direct SQL access for Power BI
+The [M365Permissions Cloud Edition](https://m365permissions.com/evaluate) is a separate product that runs in your own Azure subscription (Azure Marketplace) or hosted by JSolve. Try it on a fictional company, without an Azure subscription: [demo.m365permissions.com](https://demo.m365permissions.com/demo). It adds:
+
+- Scheduled, unattended scans (continuous, daily, weekly or monthly) with a managed identity; after the first scan only changes are read
+- Every file and folder with unique permissions in SharePoint, OneDrive and Teams, sharing link expiry, mailbox folder permissions, forwarding and inbox rules
+- Escalation paths (how an app owner, group owner or Azure contributor reaches rights they do not hold), an access graph and Copilot readiness
+- A risk queue with more than 100 rules, decisions per finding, a tenant score with history and remediation scripts you review and run yourself
+- Every added and removed permission with its date, kept 400 days, with alerts by email, Teams or Microsoft Sentinel
+- A portal with Entra ID sign-in and roles, access reviews by owners, more than 30 reports and a public API
+
+The GUI shows per scan what it leaves open for your tenant (page Cloud Edition). Switch these notes off under Settings or with `Set-M365Config -CloudTips $false`.
 
 ## License
 

@@ -255,6 +255,24 @@ public static class ApiRoutes
                 ApiResponse<Dictionary<string, Dictionary<string, long>>>.Ok(engine.GetScanInsights(scanId)));
         });
 
+        server.Route("GET", "/api/scans/:id/open-questions", async (ctx, p) =>
+        {
+            if (!long.TryParse(p.GetValueOrDefault("id"), out var scanId))
+            {
+                await WebServer.WriteJson(ctx.Response, 400, ApiResponse.Fail("Invalid scan ID"));
+                return;
+            }
+            try
+            {
+                await WebServer.WriteJson(ctx.Response, 200,
+                    ApiResponse<Dictionary<string, long>>.Ok(engine.GetOpenQuestions(scanId)));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                await WebServer.WriteJson(ctx.Response, 404, ApiResponse.Fail(ex.Message));
+            }
+        });
+
         server.Route("GET", "/api/version", async (ctx, _) =>
         {
             var info = await engine.CheckForUpdateAsync();

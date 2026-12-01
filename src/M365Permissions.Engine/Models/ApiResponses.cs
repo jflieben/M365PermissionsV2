@@ -61,6 +61,10 @@ public sealed class StatusResponse
     [JsonPropertyName("sharePointAdminUrl")]
     public string? SharePointAdminUrl { get; set; }
 
+    /// <summary>Whether Cloud Edition tips are shown (config cloudTips).</summary>
+    [JsonPropertyName("cloudTips")]
+    public bool CloudTips { get; set; } = true;
+
     // License clarity in-product — converts the compliance-minded audience ($5).
     [JsonPropertyName("licenseNote")]
     public string LicenseNote { get; set; } = "Free for non-commercial use.";

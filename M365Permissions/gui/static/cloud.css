@@ -40,6 +40,27 @@
 
 .coverage-facts { margin: 0 0 0 18px; padding: 0; line-height: 1.7; color: var(--text-secondary, var(--text)); }
 
+/* What a scan leaves open (dashboard, scan completion, Cloud Edition page). */
+.open-questions { border-left: 3px solid var(--accent); }
+.open-questions-intro { color: var(--text-muted); font-size: 0.9em; margin: -8px 0 12px; }
+.open-questions-list { list-style: none; margin: 0; padding: 0; }
+.open-questions-list li { padding: 10px 0; border-top: 1px solid var(--border); line-height: 1.5; }
+.oq-found { font-weight: 600; }
+.oq-open { color: var(--text-muted); font-size: 0.9em; }
+.oq-cloud { font-size: 0.9em; margin-top: 4px; }
+.oq-cloud .cloud-tip-badge { margin-right: 6px; }
+.open-questions-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.open-questions-actions .btn { text-decoration: none; padding: 6px 14px; font-size: 0.85em; }
+.oq-more { color: var(--accent); font-size: 0.85em; }
+
+.nav-link.nav-cloud { color: var(--accent); }
+.nav-update { margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: var(--warning); color: #1e293b; font-size: 0.7em; font-weight: 600; cursor: pointer; }
+.scan-age { margin-top: 12px; }
+.scan-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.scan-summary .stat-card { flex: 1; min-width: 90px; padding: 10px; cursor: pointer; }
+.scan-summary .stat-value { font-size: 1.3em; }
+.cloud-demo-list { margin: 8px 0 0 18px; padding: 0; line-height: 1.7; color: var(--text-secondary, var(--text)); }
+
 .edition-compare { width: 100%; border-collapse: collapse; font-size: 0.85em; margin-top: 8px; }
 .edition-compare th, .edition-compare td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .edition-compare th { color: var(--text-muted); font-weight: 600; }

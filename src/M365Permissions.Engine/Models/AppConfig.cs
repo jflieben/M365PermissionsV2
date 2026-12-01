@@ -13,4 +13,6 @@ public sealed class AppConfig
     public bool IncludeCurrentUser { get; set; } = false;
     public int DefaultTimeoutMinutes { get; set; } = 120;
     public int MaxJobRetries { get; set; } = 3;
+    /// <summary>Show Cloud Edition tips in the GUI and the console.</summary>
+    public bool CloudTips { get; set; } = true;
 }

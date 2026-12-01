@@ -38,6 +38,6 @@ function Compare-M365Scans {
     foreach ($note in $result.FlaggedCategories) {
         Write-Warning "Partial: $($note.Category) ($($note.Reason))"
     }
-    Write-Host "Tip: the M365Permissions Cloud Edition compares every scheduled scan automatically and emails changes or sends them to Microsoft Sentinel: https://m365permissions.com/features" -ForegroundColor DarkGray
+    Write-M365CloudTip "Tip: the M365Permissions Cloud Edition records every added and removed permission after each scheduled scan and alerts by email, Teams or Microsoft Sentinel: https://m365permissions.com/features"
     return $result
 }

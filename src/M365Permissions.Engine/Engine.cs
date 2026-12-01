@@ -105,7 +105,8 @@ public sealed class Engine : IDisposable
         Scanning = _orchestrator?.IsScanning ?? false,
         ActiveScanId = _orchestrator?.IsScanning == true ? _orchestrator.ActiveScanId : null,
         RefreshTokenExpiry = _auth.RefreshTokenExpiry?.ToString("O"),
-        SharePointAdminUrl = _auth.IsConnected ? _auth.SharePointAdminUrl : null
+        SharePointAdminUrl = _auth.IsConnected ? _auth.SharePointAdminUrl : null,
+        CloudTips = _config.CloudTips
     };
 
     // ── Authentication ──────────────────────────────────────────
@@ -158,11 +159,11 @@ public sealed class Engine : IDisposable
             string? recommendation = null;
             if (count > 1000)
                 recommendation = $"With {count:N0} accounts a full scan from this workstation can take hours, and it only runs while you are signed in. " +
-                    "The M365Permissions Cloud Edition runs scheduled delta scans unattended from your own Azure subscription, " +
-                    "with managed identity and extra scan nodes for large tenants.";
+                    "The M365Permissions Cloud Edition scans unattended on a schedule with a managed identity, reads only what changed after the first scan, " +
+                    "and runs in your own Azure subscription or hosted by JSolve.";
             else if (count > 250)
-                recommendation = "The M365Permissions Cloud Edition schedules these scans (daily, weekly or continuous), compares every run with " +
-                    "the previous one and emails the changes or sends them to Microsoft Sentinel. It runs in your own Azure subscription.";
+                recommendation = "The M365Permissions Cloud Edition schedules these scans (continuous, daily, weekly or monthly), records every added and removed " +
+                    "permission and alerts by e-mail, Teams or Microsoft Sentinel. It runs in your own Azure subscription or hosted by JSolve.";
 
             return new UserCountInfo { UserCount = count, Recommendation = recommendation };
         }
@@ -265,6 +266,7 @@ public sealed class Engine : IDisposable
         _configRepo.Set("includeCurrentUser", config.IncludeCurrentUser.ToString());
         _configRepo.Set("defaultTimeoutMinutes", config.DefaultTimeoutMinutes.ToString());
         _configRepo.Set("maxJobRetries", config.MaxJobRetries.ToString());
+        _configRepo.Set("cloudTips", config.CloudTips.ToString());
         _config = LoadConfig();
     }
 
@@ -279,7 +281,8 @@ public sealed class Engine : IDisposable
             LogLevel = GetStr(all, "logLevel", "Minimal"),
             IncludeCurrentUser = GetBool(all, "includeCurrentUser", false),
             DefaultTimeoutMinutes = GetInt(all, "defaultTimeoutMinutes", 120),
-            MaxJobRetries = GetInt(all, "maxJobRetries", 3)
+            MaxJobRetries = GetInt(all, "maxJobRetries", 3),
+            CloudTips = GetBool(all, "cloudTips", true)
         };
     }
 
@@ -394,6 +397,24 @@ public sealed class Engine : IDisposable
     /// <summary>Coverage counters of a scan (category -> key -> value).</summary>
     public Dictionary<string, Dictionary<string, long>> GetScanInsights(long scanId)
         => _insightRepo.GetByScan(scanId);
+
+    /// <summary>
+    /// What a scan lists but does not analyse further (key -> count): owners, standing admins, guests,
+    /// sharing links and item-level access. The GUI turns these into the "left open" notes.
+    /// </summary>
+    public Dictionary<string, long> GetOpenQuestions(long scanId)
+    {
+        if (_scanRepo.GetById(scanId) == null) throw new KeyNotFoundException($"Scan {scanId} not found");
+        var counts = _permRepo.GetOpenQuestionCounts(scanId);
+        foreach (var (category, values) in _insightRepo.GetByScan(scanId))
+        {
+            if (category is not ("SharePoint" or "OneDrive")) continue;
+            foreach (var key in new[] { InsightKeys.ItemLevelPrincipals, InsightKeys.SharingLinks, InsightKeys.AnonymousLinks })
+                if (values.TryGetValue(key, out var value) && value > 0)
+                    counts[key] = counts.GetValueOrDefault(key) + value;
+        }
+        return counts;
+    }
 
     public ThrottleMetrics? GetThrottleMetrics() => _graphClient?.ThrottleManager.GetMetrics();
 

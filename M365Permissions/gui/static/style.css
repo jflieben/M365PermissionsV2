@@ -140,6 +140,8 @@ body {
 }
 
 .card + .card { margin-top: 16px; }
+/* Slots (divs filled later) sit between cards; keep the same gap around them. */
+#app > * + * { margin-top: 16px; }
 
 .card h2 {
     color: var(--text-heading);
@@ -567,7 +569,19 @@ select option {
     border-radius: 8px;
     font-size: 0.88em;
     line-height: 1.5;
-}Footer ───────────────────────────────────────────────── */
+}
+.notice-warning {
+    background: rgba(255,152,0,0.15);
+    border: 1px solid rgba(255,152,0,0.3);
+    color: var(--warning);
+}
+.notice-info {
+    background: var(--accent-light);
+    border: 1px solid rgba(0,172,215,0.3);
+    color: var(--accent);
+}
+
+/* ── Footer ───────────────────────────────────────────────── */
 .site-footer {
     text-align: center;
     padding: 16px 24px;
@@ -581,18 +595,6 @@ select option {
     text-decoration: none;
 }
 .site-footer a:hover { text-decoration: underline; }
-
-/* ── 
-.notice-warning {
-    background: rgba(255,152,0,0.15);
-    border: 1px solid rgba(255,152,0,0.3);
-    color: var(--warning);
-}
-.notice-info {
-    background: var(--accent-light);
-    border: 1px solid rgba(0,172,215,0.3);
-    color: var(--accent);
-}
 
 /* ── Risk Badges ─────────────────────────────────────────── */
 .risk-badge {

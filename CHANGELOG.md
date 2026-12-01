@@ -1,3 +1,21 @@
+# 2.3.0
+**GUI**
+- Fixed: after a scan finished, the View Results and New Scan buttons and the completion message did not appear.
+- A finished scan now shows its risk counts right away, each linking to the matching results.
+- The Scan page remembers the categories of your last scan.
+- The dashboard says when the latest scan is more than two weeks old.
+- A notice next to the version number when a newer version is on the PowerShell Gallery, with the update command.
+- Fixed: the New Scan button after a scan did nothing; warning and info notices had no colour; the footer was not centred; cards on the dashboard could touch without a gap.
+
+**Console**
+- Start-M365Scan -Wait ends with the risk counts of the scan.
+
+**Cloud Edition notes**
+- Per scan, "What this scan leaves open": what the scan found in your tenant and cannot judge, such as owners of apps and groups (escalation paths), access to single files and folders, sharing link expiry, permanent admins and guests. Shown on the dashboard, after a scan and on the new Cloud Edition page.
+- New Cloud Edition page with a side-by-side comparison and a link to the demo on a fictional company (demo.m365permissions.com).
+- Notes and coverage lists updated to what the current Cloud Edition does; fewer separate tips on the dashboard.
+- One setting for all notes, GUI and console: Settings, or Set-M365Config -CloudTips $false.
+
 # 2.2.0
 Accuracy release. Results of earlier scans can differ noticeably from scans made with this version, mostly because much more is found.
 

@@ -85,11 +85,18 @@ pwsh -NoProfile -c "Import-Module ./M365Permissions/M365Permissions.psd1 -Force;
 - `GET /api/scans/:id/results` — Paginated results (query: category, search, page, pageSize)
 - `GET /api/scans/:id/export` — Download XLSX/CSV (query: format)
 - `GET /api/scans/:id/risk-summary` — Risk level distribution for a scan
+- `GET /api/scans/:id/open-questions`: counts of what the scan lists but cannot judge (owners, permanent admins, guests, links); `cloud.js` turns them into the "leaves open" notes
+- `GET /api/version`: current and newest PSGallery version (cached 24 h)
 - `PUT /api/scans/:id` — Update scan notes/tags (body: `{ notes, tags }`)
 - `POST /api/compare` — Compare two scans (body: `{ oldScanId, newScanId }`)
 - `POST /api/compare/export` — Export comparison as multi-sheet XLSX
 - `GET /api/trends?limit=N&tenantId=X` — Trend data points (filtered by tenant if tenantId provided)
 - `GET /api/audit?limit=N&action=X&tenantId=X` — Audit log entries (filtered by tenant if tenantId provided)
+
+## Cloud Edition notes
+- All wording, links and the comparison table live in `gui/static/cloud.js`; claims must match m365permissions.com/features
+- This module stays at assigned permissions: no file or folder listing, no escalation path analysis, no new risk rule families. Note the gap and point to the Cloud Edition and its demo instead
+- One setting switches every note off, GUI and console: config `cloudTips` (`Set-M365Config -CloudTips $false`); console notes go through `Write-M365CloudTip` in the psm1
 
 ## Multi-Tenant Support
 - Each scan stores `tenant_id` and `tenant_domain` in the scans table

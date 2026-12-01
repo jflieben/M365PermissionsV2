@@ -9,7 +9,8 @@
     Description          = @'
 M365Permissions - Microsoft 365 & Azure Permission Scanner
 
-For scheduled, unattended scans with change alerts, a risk queue and item-level depth, see the M365Permissions Cloud Edition, which runs in your own Azure subscription: https://m365permissions.com
+For scheduled, unattended scans, every file and folder with unique permissions, escalation paths, a risk queue and change alerts, see the M365Permissions Cloud Edition (your own Azure subscription or hosted): https://m365permissions.com
+Demo on a fictional company, no Azure subscription needed: https://demo.m365permissions.com/demo
 
 This module reports on permissions across SharePoint, OneDrive, Entra ID, Teams, Exchange Online, Power BI, Power Platform, Azure RBAC, Azure DevOps and Purview, scores them with risk policies that include remediation advice, and compares scans over time.
 It can scan multiple tenants and show an overview of all permissions for e.g. a specific user.

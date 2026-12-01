@@ -56,5 +56,11 @@ function Start-M365Scan {
     $finalStatus = if ($final) { $final.OverallStatus.ToString() } else { 'Unknown' }
     $color = if ($finalStatus -eq 'Completed') { 'Green' } elseif ($finalStatus -eq 'CompletedWithErrors') { 'Yellow' } else { 'Red' }
     Write-Host "Scan #$scanId finished: $finalStatus" -ForegroundColor $color
+    if ($finalStatus -in @('Completed', 'CompletedWithErrors')) {
+        $risk = $engine.GetRiskSummary($scanId, $null)
+        $levels = foreach ($level in 'Critical', 'High', 'Medium', 'Low', 'Info') { "$([int]$risk[$level]) $level" }
+        Write-Host "Findings: $($levels -join ', '). Details: Get-M365RiskSummary, Get-M365Permissions -RiskLevel Critical, High" -ForegroundColor Cyan
+        Write-M365CloudTip "Not in this scan: files and folders with unique permissions, escalation paths, and what changed since last time. The Cloud Edition reads those on a schedule; demo: https://demo.m365permissions.com/demo"
+    }
     return $scanId
 }
