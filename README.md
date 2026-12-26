@@ -1,12 +1,13 @@
-# M365Permissions
+# M365Permissions: Microsoft 365 permissions report in PowerShell
 
-A PowerShell module that scans and reports on Microsoft 365 permissions across **SharePoint**, **Entra ID**, **Exchange Online**, **OneDrive**, **Power BI**, **Power Platform**, **Azure RBAC**, and **Azure DevOps**.
+A PowerShell module that reports who has access to what in Microsoft 365 and Azure: **SharePoint**, **OneDrive**, **Teams**, **Exchange Online**, **Entra ID**, **Power BI**, **Power Platform**, **Azure RBAC**, **Azure DevOps** and **Purview**. Free for non-commercial use.
 
-Built on a compiled .NET 8 engine with embedded SQLite database and web-based GUI. Zero external PowerShell module dependencies: everything is bundled.
+It runs on your own computer with your own sign-in. Results stay in a local SQLite database, which you browse in a local web page or export to Excel or CSV. No other PowerShell modules or client secrets needed, and you do not have to register an app.
 
 ## Features
 
-- **360° permission visibility** across SharePoint, Entra ID, Exchange, OneDrive, Power BI, Power Platform, Azure RBAC, and Azure DevOps
+- **360° permission visibility** in one report, with a lookup of everything one user can reach
+- **Risk levels**: every entry is scored by policies you can edit, with remediation advice
 - **Web GUI**: opens automatically on module import with dashboard, scan progress, results viewer, comparison tool
 - **SQLite storage**: paginated queries, cross-scan comparison, persistent scan history
 - **Excel/CSV export**: styled XLSX with ClosedXML or UTF-8 CSV
@@ -28,7 +29,57 @@ Install-PSResource -Name M365Permissions -Repository PSGallery
 Import-Module M365Permissions
 ```
 
-Everything happens in the browser: connect to a tenant, configure scans, view results, export reports, and compare scans. You can scan multiple tenants by disconnecting from one and connecting to another; each scan records which tenant it belongs to.
+Everything can be done in the browser: connect to a tenant, choose what to scan, view results, export reports, and compare scans.
+
+The same from the console:
+
+```powershell
+Connect-M365                                            # sign in with your browser
+Start-M365Scan -ScanTypes SharePoint, OneDrive, Entra -Wait
+Export-M365Permissions                                  # latest scan to Excel
+```
+
+`-ScanTypes` takes `SharePoint`, `OneDrive`, `Teams`, `Exchange`, `Entra`, `PowerBI`, `PowerAutomate` (Power Platform), `Azure`, `AzureDevOps` and `Purview`. The default is SharePoint, Entra and Exchange.
+
+## Common questions
+
+Each command reads the latest finished scan, so scan the service first.
+
+**How do I export SharePoint permissions for all sites to Excel?**
+
+```powershell
+Export-M365Permissions -Category SharePoint -OutputPath .\sharepoint.xlsx
+```
+
+**What does one user have access to?** Use User Lookup in the GUI, which includes access through groups. From the console, this finds the entries that name the user:
+
+```powershell
+Get-M365Permissions -All -SearchText "anna@contoso.com"
+```
+
+**Who has Full Access or Send As on which mailbox?**
+
+```powershell
+Get-M365Permissions -All -Category Exchange | Export-Csv .\mailboxes.csv
+```
+
+**Which permissions are the riskiest?**
+
+```powershell
+Get-M365Permissions -All -RiskLevel Critical, High
+```
+
+**What changed between two scans?**
+
+```powershell
+Compare-M365Scans -OldScanId 1 -NewScanId 2
+```
+
+**Does my data leave my computer?** No. The module talks to Microsoft's own APIs, and asks the PowerShell Gallery once a day for a newer version.
+
+**Does it change anything in my tenant?** Only what a scan needs. On every SharePoint site and OneDrive where your account is not a site administrator, it adds your account as one while it reads the site, and removes it again afterwards; if removing fails, the scan log names the site. Signing in asks for consent, which adds the M365Permissions app to the enterprise applications of your tenant. It changes nothing else.
+
+**Does it list every file and folder?** No. It counts files and folders with unique permissions and lists sharing links with their recipients. See [Free module and Cloud Edition](#free-module-and-cloud-edition).
 
 ## GUI
 
@@ -140,9 +191,9 @@ The [M365Permissions Cloud Edition](https://m365permissions.com/evaluate) is a s
 - Scheduled, unattended scans (continuous, daily, weekly or monthly) with a managed identity; after the first scan only changes are read
 - Every file and folder with unique permissions in SharePoint, OneDrive and Teams, sharing link expiry, mailbox folder permissions, forwarding and inbox rules
 - Escalation paths (how an app owner, group owner or Azure contributor reaches rights they do not hold), an access graph and Copilot readiness
-- A risk queue with more than 100 rules, decisions per finding, a tenant score with history and remediation scripts you review and run yourself
-- Every added and removed permission with its date, kept 400 days, with alerts by email, Teams or Microsoft Sentinel
-- A portal with Entra ID sign-in and roles, access reviews by owners, more than 30 reports and a public API
+- A risk queue with more than 250 rules, decisions per finding, a tenant score with history and remediation scripts you review and run yourself
+- Every added and removed permission with its date, removed ones kept 400 days, with alerts by email, Teams or Microsoft Sentinel
+- A portal with Entra ID sign-in and roles, access reviews by owners, more than 60 reports and a public API
 
 The GUI shows per scan what it leaves open for your tenant (page Cloud Edition). Switch these notes off under Settings or with `Set-M365Config -CloudTips $false`.
 
